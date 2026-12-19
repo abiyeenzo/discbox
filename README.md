@@ -7,6 +7,14 @@ Open source Windows app that shows a disc in a box.
 
 Read [docs/THEORY.md](docs/THEORY.md) to see why a drive cannot be plugged straight into an HDMI port, and what the two supported setups are.
 
+## Screenshots
+
+![Disc content in a box](docs/img/disc.png)
+
+![HDMI capture panel](docs/img/capture.png)
+
+These images are rendered by `tools/screenshots.py` (the disc view shows a sample folder, the capture panel has no device plugged in). Run it to regenerate them.
+
 ## Download
 
 Get `DiscBox.exe` from the latest [release](../../releases), or from the artifact of the latest build in the Actions tab. No install needed.
