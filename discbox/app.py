@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import sys
+
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QSplitter,
+    QStackedWidget,
+)
+
+from . import __version__, drives
+from .views import CaptureView, DiscView
+
+CAPTURE_KEY = "__capture__"
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle(f"DiscBox {__version__}")
+        self.resize(980, 620)
+
+        self.sources = QListWidget()
+        self.sources.setMaximumWidth(260)
+        self.disc = DiscView()
+        self.capture = CaptureView()
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.disc)
+        self.stack.addWidget(self.capture)
+
+        split = QSplitter()
+        split.addWidget(self.sources)
+        split.addWidget(self.stack)
+        split.setStretchFactor(1, 1)
+        self.setCentralWidget(split)
+
+        self._build_menu()
+        self.sources.currentItemChanged.connect(self._select)
+        self._known: list[drives.Drive] | None = None
+        self.rescan()
+        timer = QTimer(self)
+        timer.timeout.connect(self.rescan)
+        timer.start(2000)
+
+    def _build_menu(self) -> None:
+        m = self.menuBar().addMenu("&Disc")
+        eject = QAction("Eject", self, shortcut="Ctrl+E", triggered=self._eject)
+        full = QAction("Fullscreen", self, shortcut=QKeySequence("F11"), triggered=self._fullscreen)
+        quit_ = QAction("Quit", self, shortcut="Ctrl+Q", triggered=self.close)
+        for a in (eject, full, quit_):
+            m.addAction(a)
+
+    def rescan(self) -> None:
+        found = drives.list_optical_drives()
+        if found == self._known:
+            return
+        self._known = found
+        current = self._current_key()
+        self.sources.blockSignals(True)
+        self.sources.clear()
+        for d in found:
+            it = QListWidgetItem(d.title)
+            it.setData(256, d.root)
+            self.sources.addItem(it)
+        cap = QListWidgetItem("HDMI capture")
+        cap.setData(256, CAPTURE_KEY)
+        self.sources.addItem(cap)
+        self.sources.blockSignals(False)
+        keys = [self.sources.item(i).data(256) for i in range(self.sources.count())]
+        self.sources.setCurrentRow(keys.index(current) if current in keys else 0)
+        self._select(self.sources.currentItem())
+
+    def _current_key(self) -> str | None:
+        it = self.sources.currentItem()
+        return it.data(256) if it else None
+
+    def _select(self, item) -> None:
+        if item is None:
+            return
+        key = item.data(256)
+        if key == CAPTURE_KEY:
+            self.stack.setCurrentWidget(self.capture)
+            self.statusBar().showMessage("Plug the HDMI output of a disc player into a USB capture card")
+            return
+        d = next((x for x in (self._known or []) if x.root == key), None)
+        self.stack.setCurrentWidget(self.disc)
+        if d:
+            self.disc.show_drive(d.root, d.ready)
+            self.statusBar().showMessage(self.disc.summary(d.root))
+
+    def _eject(self) -> None:
+        key = self._current_key()
+        if key and key != CAPTURE_KEY and not drives.eject(key):
+            self.statusBar().showMessage("Eject is only supported on Windows", 3000)
+
+    def _fullscreen(self) -> None:
+        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    def closeEvent(self, e) -> None:
+        self.capture.stop()
+        super().closeEvent(e)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("DiscBox")
+    win = MainWindow()
+    win.show()
+    return app.exec()
