@@ -29,7 +29,7 @@ def test_window_builds(qtbot=None):
     app = QApplication.instance() or QApplication([])
     w = MainWindow()
     assert w.sources.count() >= 1
-    assert [w.sources.item(i).text() for i in range(w.sources.count())][-2:] == ["HDMI capture", "Diagnostic"]
+    assert [w.sources.item(i).text() for i in range(w.sources.count())][-4:] == ["HDMI capture", "iPhone AirPlay", "Wi-Fi hotspot", "Diagnostic"]
     w.close()
     app.processEvents()
 
@@ -50,3 +50,24 @@ def test_diagnostic_capture_card():
     assert titles["Capture device found"] == "ok"
     assert titles["Cameras found"] == "info"
     assert titles["Optical drive with a disc"] == "ok"
+
+
+def test_hotspot_script_validation():
+    import pytest
+
+    from discbox import hotspot
+
+    assert "StartTetheringAsync" in hotspot.build_script("start", "DiscBox", "abcdefgh12")
+    assert "StopTetheringAsync" in hotspot.build_script("stop")
+    for bad in ("a'; calc; '", "x y", ""):
+        with pytest.raises(ValueError):
+            hotspot.build_script("start", bad, "abcdefgh12")
+    with pytest.raises(ValueError):
+        hotspot.build_script("start", "ok", "short")
+    assert len(hotspot.new_password()) == 10
+
+
+def test_airplay_args():
+    from discbox import airplay
+
+    assert airplay.build_args("My PC; rm") == ["-n", "My PC rm", "-nh"]

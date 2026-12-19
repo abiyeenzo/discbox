@@ -14,10 +14,13 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, drives
-from .views import CaptureView, DiagnosticView, DiscView
+from .views import AirPlayView, CaptureView, DiagnosticView, DiscView, HotspotView
 
 CAPTURE_KEY = "__capture__"
 DIAG_KEY = "__diag__"
+HOTSPOT_KEY = "__hotspot__"
+AIRPLAY_KEY = "__airplay__"
+SPECIAL = (CAPTURE_KEY, DIAG_KEY, HOTSPOT_KEY, AIRPLAY_KEY)
 
 
 class MainWindow(QMainWindow):
@@ -31,10 +34,14 @@ class MainWindow(QMainWindow):
         self.disc = DiscView()
         self.capture = CaptureView()
         self.diag = DiagnosticView()
+        self.hotspot = HotspotView()
+        self.airplay = AirPlayView()
         self.stack = QStackedWidget()
         self.stack.addWidget(self.disc)
         self.stack.addWidget(self.capture)
         self.stack.addWidget(self.diag)
+        self.stack.addWidget(self.hotspot)
+        self.stack.addWidget(self.airplay)
 
         split = QSplitter()
         split.addWidget(self.sources)
@@ -73,6 +80,10 @@ class MainWindow(QMainWindow):
         cap = QListWidgetItem("HDMI capture")
         cap.setData(256, CAPTURE_KEY)
         self.sources.addItem(cap)
+        for label, k in (("iPhone AirPlay", AIRPLAY_KEY), ("Wi-Fi hotspot", HOTSPOT_KEY)):
+            extra = QListWidgetItem(label)
+            extra.setData(256, k)
+            self.sources.addItem(extra)
         diag = QListWidgetItem("Diagnostic")
         diag.setData(256, DIAG_KEY)
         self.sources.addItem(diag)
@@ -89,6 +100,14 @@ class MainWindow(QMainWindow):
         if item is None:
             return
         key = item.data(256)
+        if key == AIRPLAY_KEY:
+            self.stack.setCurrentWidget(self.airplay)
+            self.statusBar().showMessage("Mirror an iPhone or iPad screen and its sound")
+            return
+        if key == HOTSPOT_KEY:
+            self.stack.setCurrentWidget(self.hotspot)
+            self.statusBar().showMessage("Create a Wi-Fi network from this PC")
+            return
         if key == DIAG_KEY:
             self.stack.setCurrentWidget(self.diag)
             self.statusBar().showMessage("Which way of reading a disc fits this PC")
@@ -105,7 +124,7 @@ class MainWindow(QMainWindow):
 
     def _eject(self) -> None:
         key = self._current_key()
-        if key and key not in (CAPTURE_KEY, DIAG_KEY) and not drives.eject(key):
+        if key and key not in SPECIAL and not drives.eject(key):
             self.statusBar().showMessage("Eject is only supported on Windows", 3000)
 
     def _fullscreen(self) -> None:
@@ -113,6 +132,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e) -> None:
         self.capture.stop()
+        self.airplay.stop()
         super().closeEvent(e)
 
 

@@ -6,6 +6,8 @@ Open source Windows app that shows a disc in a box.
 - HDMI capture: shows the picture and sound of a stand-alone disc player coming through a USB HDMI capture card, with fullscreen (F11) for projection.
 
 - Diagnostic: checks the PC (optical drive, capture devices, cameras, display adapters, Thunderbolt/USB4) and says which way of reading a disc is available and what is missing.
+- iPhone AirPlay: shows an iPhone or iPad screen and plays its sound on the PC. DiscBox starts and stops [UxPlay](https://github.com/FDH2/UxPlay) (GPL-3, separate program) which you put next to `DiscBox.exe` or install. On Windows it also needs Apple Bonjour and GStreamer.
+- Wi-Fi hotspot: starts the Windows Mobile Hotspot so a phone can join the PC when there is no router. The PC must be online, Windows shares that connection.
 
 Read [docs/THEORY.md](docs/THEORY.md) to see why a drive cannot be plugged straight into an HDMI port, and what the two supported setups are.
 

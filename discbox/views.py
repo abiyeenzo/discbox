@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sys
 
-from PySide6.QtCore import QDir, QUrl, Qt
+from PySide6.QtCore import QDir, QProcess, QUrl, Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtMultimedia import (
     QAudioSink,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QFileSystemModel,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPlainTextEdit,
     QPushButton,
     QTreeView,
@@ -178,3 +179,93 @@ class DiagnosticView(QWidget):
         self.text.setPlainText("Checking...")
         self.text.repaint()
         self.text.setPlainText(diagnostic.as_text(diagnostic.evaluate(diagnostic.gather())))
+
+
+class HotspotView(QWidget):
+    """Create a Wi-Fi network from the PC so a phone can join it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        from . import hotspot
+
+        self.hs = hotspot
+        self.ssid = QLineEdit("DiscBox")
+        self.password = QLineEdit(hotspot.new_password())
+        self.start_btn = QPushButton("Start hotspot")
+        self.stop_btn = QPushButton("Stop hotspot")
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Network name"))
+        row.addWidget(self.ssid)
+        row.addWidget(QLabel("Password"))
+        row.addWidget(self.password)
+        lay = QVBoxLayout(self)
+        lay.addLayout(row)
+        btns = QHBoxLayout()
+        btns.addWidget(self.start_btn)
+        btns.addWidget(self.stop_btn)
+        lay.addLayout(btns)
+        lay.addWidget(self.status)
+        lay.addStretch(1)
+        self.start_btn.clicked.connect(lambda: self._go("start"))
+        self.stop_btn.clicked.connect(lambda: self._go("stop"))
+
+    def _go(self, action: str) -> None:
+        self.status.setText("Working...")
+        self.status.repaint()
+        try:
+            ok, msg = self.hs.run(action, self.ssid.text(), self.password.text())
+        except ValueError as e:
+            ok, msg = False, str(e)
+        self.status.setText(msg + (f"\nJoin '{self.ssid.text()}' on the phone." if ok and action == "start" else ""))
+
+
+class AirPlayView(QWidget):
+    """Receive an iPhone or iPad screen and sound through UxPlay."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        from . import airplay
+
+        self.ap = airplay
+        self.proc: QProcess | None = None
+        self.name = QLineEdit("DiscBox")
+        self.btn = QPushButton("Start AirPlay")
+        self.btn.setCheckable(True)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setPlainText(airplay.requirements_help())
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Name shown on the iPhone"))
+        row.addWidget(self.name, 1)
+        row.addWidget(self.btn)
+        lay = QVBoxLayout(self)
+        lay.addLayout(row)
+        lay.addWidget(self.log)
+        self.btn.toggled.connect(self._toggle)
+
+    def _toggle(self, on: bool) -> None:
+        if not on:
+            self.stop()
+            self.btn.setText("Start AirPlay")
+            return
+        exe = self.ap.find_uxplay()
+        if not exe:
+            self.log.appendPlainText("\nUxPlay was not found.")
+            self.btn.setChecked(False)
+            return
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(
+            lambda: self.log.appendPlainText(bytes(self.proc.readAllStandardOutput()).decode(errors="ignore").rstrip())
+        )
+        self.proc.start(exe, self.ap.build_args(self.name.text()))
+        self.btn.setText("Stop AirPlay")
+        self.log.appendPlainText(f"\nStarted {exe}. On the iPhone: Control Center > Screen Mirroring > {self.name.text()}")
+
+    def stop(self) -> None:
+        if self.proc:
+            self.proc.terminate()
+            self.proc.waitForFinished(2000)
+            self.proc = None
