@@ -14,9 +14,10 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, drives
-from .views import CaptureView, DiscView
+from .views import CaptureView, DiagnosticView, DiscView
 
 CAPTURE_KEY = "__capture__"
+DIAG_KEY = "__diag__"
 
 
 class MainWindow(QMainWindow):
@@ -29,9 +30,11 @@ class MainWindow(QMainWindow):
         self.sources.setMaximumWidth(260)
         self.disc = DiscView()
         self.capture = CaptureView()
+        self.diag = DiagnosticView()
         self.stack = QStackedWidget()
         self.stack.addWidget(self.disc)
         self.stack.addWidget(self.capture)
+        self.stack.addWidget(self.diag)
 
         split = QSplitter()
         split.addWidget(self.sources)
@@ -70,6 +73,9 @@ class MainWindow(QMainWindow):
         cap = QListWidgetItem("HDMI capture")
         cap.setData(256, CAPTURE_KEY)
         self.sources.addItem(cap)
+        diag = QListWidgetItem("Diagnostic")
+        diag.setData(256, DIAG_KEY)
+        self.sources.addItem(diag)
         self.sources.blockSignals(False)
         keys = [self.sources.item(i).data(256) for i in range(self.sources.count())]
         self.sources.setCurrentRow(keys.index(current) if current in keys else 0)
@@ -83,6 +89,10 @@ class MainWindow(QMainWindow):
         if item is None:
             return
         key = item.data(256)
+        if key == DIAG_KEY:
+            self.stack.setCurrentWidget(self.diag)
+            self.statusBar().showMessage("Which way of reading a disc fits this PC")
+            return
         if key == CAPTURE_KEY:
             self.stack.setCurrentWidget(self.capture)
             self.statusBar().showMessage("Plug the HDMI output of a disc player into a USB capture card")
@@ -95,7 +105,7 @@ class MainWindow(QMainWindow):
 
     def _eject(self) -> None:
         key = self._current_key()
-        if key and key != CAPTURE_KEY and not drives.eject(key):
+        if key and key not in (CAPTURE_KEY, DIAG_KEY) and not drives.eject(key):
             self.statusBar().showMessage("Eject is only supported on Windows", 3000)
 
     def _fullscreen(self) -> None:

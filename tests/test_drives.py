@@ -29,6 +29,24 @@ def test_window_builds(qtbot=None):
     app = QApplication.instance() or QApplication([])
     w = MainWindow()
     assert w.sources.count() >= 1
-    assert w.sources.item(w.sources.count() - 1).text() == "HDMI capture"
+    assert [w.sources.item(i).text() for i in range(w.sources.count())][-2:] == ["HDMI capture", "Diagnostic"]
     w.close()
     app.processEvents()
+
+
+def test_diagnostic_no_hardware():
+    from discbox.diagnostic import Inventory, evaluate
+
+    levels = {f.title: f.level for f in evaluate(Inventory())}
+    assert levels["No video input at all"] == "warn"
+    assert levels["No optical drive on this PC"] == "info"
+
+
+def test_diagnostic_capture_card():
+    from discbox.diagnostic import Inventory, evaluate
+
+    inv = Inventory(optical=[("D:\\", True)], video_inputs=["USB3.0 HDMI Capture", "Integrated Webcam"])
+    titles = {f.title: f.level for f in evaluate(inv)}
+    assert titles["Capture device found"] == "ok"
+    assert titles["Cameras found"] == "info"
+    assert titles["Optical drive with a disc"] == "ok"

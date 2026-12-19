@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QFileSystemModel,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
     QTreeView,
     QVBoxLayout,
@@ -156,3 +157,24 @@ class CaptureView(QWidget):
             if a:
                 a.stop()
         self.src = self.sink = self._pipe = None
+
+
+class DiagnosticView(QWidget):
+    """Tells which way of reading a disc this PC can use."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.text = QPlainTextEdit()
+        self.text.setReadOnly(True)
+        self.btn = QPushButton("Run check")
+        self.btn.clicked.connect(self.run)
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.btn)
+        lay.addWidget(self.text)
+
+    def run(self) -> None:
+        from . import diagnostic
+
+        self.text.setPlainText("Checking...")
+        self.text.repaint()
+        self.text.setPlainText(diagnostic.as_text(diagnostic.evaluate(diagnostic.gather())))

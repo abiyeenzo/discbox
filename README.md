@@ -5,6 +5,8 @@ Open source Windows app that shows a disc in a box.
 - Optical drive: lists the drives, shows the disc content in a tree, opens a file on double click, ejects the tray.
 - HDMI capture: shows the picture and sound of a stand-alone disc player coming through a USB HDMI capture card, with fullscreen (F11) for projection.
 
+- Diagnostic: checks the PC (optical drive, capture devices, cameras, display adapters, Thunderbolt/USB4) and says which way of reading a disc is available and what is missing.
+
 Read [docs/THEORY.md](docs/THEORY.md) to see why a drive cannot be plugged straight into an HDMI port, and what the two supported setups are.
 
 ## Screenshots
